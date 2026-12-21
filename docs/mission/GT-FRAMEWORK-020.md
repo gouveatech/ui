@@ -2,7 +2,7 @@
 
 ## Retomada
 
-- **Feito e provado:** pacote completo (motor de componentes, 26 componentes, temas por tenant, CSS, 3 módulos JS, integrações, catálogo de demonstração, homologação em navegador real, consumidor isolado e documentação). PHPUnit 396/1452 em PHP 8.1 e 8.5, PHPStan max sem baseline, navegador Chrome 159 aprovado.
+- **Feito e provado (main `9d5a8f0` e seguintes, CI verde):** pacote completo (motor de componentes, 26 componentes, temas por tenant, CSS, 3 módulos JS, integrações, catálogo de demonstração, homologação em navegador real, consumidor isolado e documentação). PHPUnit 396/1452 em PHP 8.1 e 8.5, PHPStan max sem baseline, navegador Chrome 159 aprovado.
 - **Decisões fechadas:** reutilizar o Design System 0.1.0 como única fonte de tokens (camada `gt-ui` sobre `gt-base`/`gt-components`); a homologação de navegador usa o Chrome DevTools Protocol em PHP puro (sem Node); não há sanitizador de HTML (só escape e `TrustedHtml` explícito).
 - **Bloqueio atual:** nenhum.
 - **Próximo passo:** auditoria independente da candidata 0.1.0. Não foi criada tag, GitHub Release ou publicação no Packagist.
@@ -104,9 +104,11 @@ Detalhes em `docs/ACCESSIBILITY.md`.
   - `4ea09b5`: pacote completo.
   - `95b5e5e`: CI publica falhas do navegador como anotações (logs de job não são públicos) e usa actions em Node 24.
   - `e0c1ef3`: o probe conclui as transições CSS antes de medir cores.
+  - `019b7cd`: relatório da missão.
+  - `9d5a8f0`: uma nova tentativa, registrada, para erro de socket do host.
 - **Falha de CI corrigida:** no runner Ubuntu, mais lento, a primeira execução mediu cores durante a transição disparada pela troca de esquema de cores (o valor intermediário `rgb(126, 157, 211)` e o contraste de 2,53 no botão). As cores finais estavam corretas; o defeito era do instrumento de medição, não da biblioteca.
 - **Instabilidade do runner tratada:** no commit do relatório (`019b7cd`), o job de navegador no Windows falhou uma vez com `net::ERR_NO_BUFFER_SPACE`, um esgotamento de buffer de socket do host que não vem da página. Agora a matriz refaz a navegação uma única vez apenas para `ERR_NO_BUFFER_SPACE`, `ERR_CONNECTION_RESET` e `ERR_EMPTY_RESPONSE`, e registra cada nova tentativa em `report.json` (`transientRetries`). Qualquer outro problema continua reprovando na hora.
-- **CI verde:** run 50915873646 de `e0c1ef3`, com 14 jobs aprovados:
+- **CI verde:** run 50915873646 de `e0c1ef3` e run 50917642630 de `9d5a8f0`, cada um com 14 jobs aprovados:
   - qualidade em Ubuntu e Windows × PHP 8.1 a 8.5;
   - navegador em Ubuntu e Windows;
   - consumidor isolado em Ubuntu e Windows.
