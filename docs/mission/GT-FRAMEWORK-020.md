@@ -43,7 +43,7 @@
 | `composer audit --locked` (online) | nenhum aviso de segurança |
 | `component-docs.php --check` | referência atual |
 | Navegador (Chrome 159, headless, CDP) | todas as verificações aprovadas |
-| Consumidor isolado | executado após o commit (ver Publicação) |
+| Consumidor isolado (`scripts/consumer-check.php`) | aprovado |
 
 ### Segurança (testes automatizados)
 
@@ -100,7 +100,16 @@ Detalhes em `docs/ACCESSIBILITY.md`.
 
 ## Publicação
 
-- Commit na `main` de `gouveatech/ui` com identidade `Angelo Gouvea <256850759+angelogouvea-lab@users.noreply.github.com>`, sem coautoria.
-- Code Audit (`scan --changed` e `git-meta`) rodado antes do push.
+- Commits na `main` de `gouveatech/ui` com identidade `Angelo Gouvea <256850759+angelogouvea-lab@users.noreply.github.com>`, sem coautoria:
+  - `4ea09b5`: pacote completo.
+  - `95b5e5e`: CI publica falhas do navegador como anotações (logs de job não são públicos) e usa actions em Node 24.
+  - `e0c1ef3`: o probe conclui as transições CSS antes de medir cores.
+- **Falha de CI corrigida:** no runner Ubuntu, mais lento, a primeira execução mediu cores durante a transição disparada pela troca de esquema de cores (o valor intermediário `rgb(126, 157, 211)` e o contraste de 2,53 no botão). As cores finais estavam corretas; o defeito era do instrumento de medição, não da biblioteca.
+- **CI verde:** run 50915873646 de `e0c1ef3`, com 14 jobs aprovados:
+  - qualidade em Ubuntu e Windows × PHP 8.1 a 8.5;
+  - navegador em Ubuntu e Windows;
+  - consumidor isolado em Ubuntu e Windows.
+- **Consumidor isolado local:** `git archive` do HEAD instalado num projeto limpo, aprovado.
+- **Code Audit:** `scan --changed` e `git-meta` sem achados antes de cada push.
 - Nenhuma tag, GitHub Release ou publicação no Packagist foi criada.
 - A candidata 0.1.0 segue para auditoria independente.
