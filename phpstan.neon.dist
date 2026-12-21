@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - scripts
+        - examples
+    tmpDir: build/phpstan
+    treatPhpDocTypesAsCertain: true

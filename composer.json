@@ -1,0 +1,60 @@
+{
+  "name": "gouveatech/ui",
+  "description": "Server-rendered, accessible PHP UI components and themes built on the GouveaTech Design System tokens, with strict-CSP progressive enhancement.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["ui", "components", "server-side-rendering", "accessibility", "wcag", "themes", "csp", "design-system"],
+  "homepage": "https://github.com/gouveatech/ui",
+  "authors": [
+    { "name": "Angelo Gouvea", "homepage": "https://github.com/gouveatech" }
+  ],
+  "support": {
+    "issues": "https://github.com/gouveatech/ui/issues",
+    "source": "https://github.com/gouveatech/ui",
+    "security": "https://github.com/gouveatech/ui/security/policy"
+  },
+  "require": {
+    "php": ">=8.1 <8.6",
+    "gouveatech/design-system": "^0.1.0"
+  },
+  "require-dev": {
+    "ext-dom": "*",
+    "ext-json": "*",
+    "gouveatech/assets": "^0.1.0",
+    "gouveatech/core": "^0.1.0",
+    "gouveatech/multitenant": "^0.1.0",
+    "gouveatech/mvc": "^0.1.0",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^10.5"
+  },
+  "suggest": {
+    "gouveatech/assets": "Compile and publish the UI stylesheet and ES modules with hashed names and SRI (GouveaTech\\Ui\\Integration\\Assets).",
+    "gouveatech/core": "Register the UI as a container service with a render scope per work unit (GouveaTech\\Ui\\Integration\\Core).",
+    "gouveatech/multitenant": "Map tenant identifiers to tenant themes (GouveaTech\\Ui\\Integration\\Multitenant).",
+    "gouveatech/mvc": "Use UI components from MVC templates (GouveaTech\\Ui\\Integration\\Mvc)."
+  },
+  "autoload": {
+    "psr-4": { "GouveaTech\\Ui\\": "src/" }
+  },
+  "autoload-dev": {
+    "psr-4": { "GouveaTech\\Ui\\Tests\\": "tests/" }
+  },
+  "scripts": {
+    "validate-metadata": "composer validate --strict",
+    "lint": "php scripts/lint.php",
+    "test": "phpunit --configuration phpunit.xml.dist",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "security-audit": "composer audit --locked",
+    "browser": "php scripts/browser-check.php",
+    "consumer": "php scripts/consumer-check.php",
+    "check": ["@validate-metadata", "@lint", "@test", "@analyse", "@security-audit"]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {},
+    "platform-check": true,
+    "platform": { "php": "8.1.0" }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
