@@ -105,11 +105,24 @@ JS;
     if (ratio < (large ? 3 : 4.5)) contrast.push(gtDescribe(element) + ' ' + ratio.toFixed(2));
   }
   const boundaries = [];
-  for (const control of document.querySelectorAll('.gt-input, .gt-select, .gt-textarea')) {
-    if (control.disabled || !gtVisible(control)) continue;
-    const border = gtParse(getComputedStyle(control).borderTopColor);
-    const outside = gtBackground(control.parentElement);
-    if (border && gtRatio(gtOver(border, outside), outside) < 3) boundaries.push(gtDescribe(control));
+  const boundaryChecks = [
+    ['.gt-input, .gt-select, .gt-textarea', 'borderTopColor', 'borderTopWidth', 'borderTopStyle'],
+    ['.gt-ui-check__input', 'borderTopColor', 'borderTopWidth', 'borderTopStyle'],
+    ['.gt-button', 'borderTopColor', 'borderTopWidth', 'borderTopStyle'],
+    ['.gt-ui-pagination__link', 'borderTopColor', 'borderTopWidth', 'borderTopStyle'],
+    ['.gt-ui-tabs[data-gt-enhanced="true"] .gt-ui-tabs__tab[aria-selected="true"]', 'borderBottomColor', 'borderBottomWidth', 'borderBottomStyle'],
+  ];
+  for (const [selector, colorProperty, widthProperty, styleProperty] of boundaryChecks) {
+    for (const control of document.querySelectorAll(selector)) {
+      if (control.disabled || control.getAttribute('aria-disabled') === 'true' || !gtVisible(control)) continue;
+      const computed = getComputedStyle(control);
+      const border = gtParse(computed[colorProperty]);
+      const width = parseFloat(computed[widthProperty]) || 0;
+      if (!border || width <= 0 || computed[styleProperty] === 'none') continue;
+      const outside = gtBackground(control.parentElement);
+      const ratio = gtRatio(gtOver(border, outside), outside);
+      if (ratio < 3) boundaries.push(gtDescribe(control) + ' ' + ratio.toFixed(2));
+    }
   }
   const style = (selector, property) => { const el = document.querySelector(selector); return el ? getComputedStyle(el)[property] : null; };
   const samples = {};
@@ -135,6 +148,19 @@ JS;
     contrast: contrast.slice(0, 10),
     contrastChecked: true,
     boundaries,
+    textSpacing: (() => {
+      const paragraph = document.querySelector('main p');
+      if (!paragraph) return null;
+      const computed = getComputedStyle(paragraph);
+      const size = parseFloat(computed.fontSize);
+      return {
+        fontSize: size,
+        lineHeight: parseFloat(computed.lineHeight),
+        letterSpacing: parseFloat(computed.letterSpacing),
+        wordSpacing: parseFloat(computed.wordSpacing),
+        paragraphSpacing: parseFloat(computed.marginBlockEnd),
+      };
+    })(),
     spinnerAnimation: style('.gt-ui-spinner', 'animationName'),
   };
 })()

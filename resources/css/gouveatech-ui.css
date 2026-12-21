@@ -333,7 +333,7 @@
     min-inline-size: var(--gt-touch-target);
     min-block-size: var(--gt-touch-target);
     padding-inline: var(--gt-space-1);
-    border: 1px solid var(--gt-color-border);
+    border: 1px solid var(--gt-color-border-strong);
     border-radius: var(--gt-radius-md);
     text-decoration: none;
   }

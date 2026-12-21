@@ -57,12 +57,18 @@ final class Pagination implements ComponentInterface
             $items[] = $this->item(Element::render('a', Attributes::of(['href' => $href($current - 1), 'rel' => 'prev', 'class' => 'gt-ui-pagination__link gt-ui-pagination__step']), $props->string('previousLabel')));
         }
         $window = $props->int('window');
+        $firstVisible = max(2, $current - $window);
+        $lastVisible = min($total - 1, $current + $window);
+        $visiblePages = [1];
+        for ($page = $firstVisible; $page <= $lastVisible; $page++) {
+            $visiblePages[] = $page;
+        }
+        if ($total > 1) {
+            $visiblePages[] = $total;
+        }
+
         $previous = 0;
-        for ($page = 1; $page <= $total; $page++) {
-            $visible = $page === 1 || $page === $total || abs($page - $current) <= $window;
-            if (!$visible) {
-                continue;
-            }
+        foreach ($visiblePages as $page) {
             if ($page - $previous > 1) {
                 $items[] = $this->item(Element::render('span', Attributes::of(['class' => 'gt-ui-pagination__gap', 'aria-hidden' => 'true']), '…'));
             }

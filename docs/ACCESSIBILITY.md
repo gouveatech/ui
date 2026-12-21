@@ -27,17 +27,19 @@ been no manual audit and no testing with assistive technology.
 | Check | Where |
 |---|---|
 | Labels and `for`/`aria-*` references resolve; fieldsets have legends; landmarks are labelled; no positive tabindex; native controls only | `tests/Components/AccessibilityStructureTest.php` |
-| Rendered text contrast (4.5:1, or 3:1 for large text) and input boundary contrast (3:1), computed from real computed colours with alpha compositing, on 8 pages × 7 widths × light and dark | `scripts/browser-check.php` |
+| Rendered text contrast (4.5:1, or 3:1 for large text) and visible component boundary contrast (3:1) for text inputs, buttons, checkboxes, radios, pagination links and the selected tab, computed from rendered colours with alpha compositing, on 8 pages × 8 widths × light and dark | `scripts/browser-check.php` |
 | Every tab stop reachable with the real Tab key, the skip link first, and every focused element with a visible ring of at least 2px and 3:1 contrast, at 1440px and 390px | `scripts/browser-check.php` |
 | Tabs (arrow keys, Home and End), dialog (Enter opens a modal with focus inside, focus never reaches the page behind, Escape and the close control return focus), dropdown (Escape, outside click), accordion (Enter, exclusive): all with real key events | `scripts/browser-check.php` |
 | Every flow works without JavaScript: tabs, accordion, dropdown, dialog through `:target`, pagination, form submission with server-side errors and success | `scripts/browser-check.php` |
-| No horizontal overflow at 1920, 1440, 1366, 1280, 1024, 768 and 390px | `scripts/browser-check.php` |
+| No horizontal overflow at 1920, 1440, 1366, 1280, 1024, 768, 390 and 320 CSS pixels | `scripts/browser-check.php` |
+| WCAG 1.4.12 line, paragraph, letter and word spacing overrides under the strict same-origin stylesheet policy; 320 CSS pixels is a reflow proxy for a 1280 CSS-pixel viewport at 400% zoom | `scripts/browser-check.php` |
 | Reduced motion and forced colours | `scripts/browser-check.php` |
 
 ## Not verified, and known limitations
 
 - No testing with screen readers (NVDA, JAWS, VoiceOver, TalkBack), and no manual expert audit.
-- Only Chrome (headless) is automated. Firefox and Safari are not tested.
+- Chrome (headless) runs the automated matrix. Firefox produced one headless visual smoke capture at its default 1366×768 viewport during this audit; keyboard, CSP, console and responsive checks were not automated there. Safari is not tested.
+- A real browser zoom control at 400% is not automated; the 320 CSS-pixel viewport check is a reflow proxy and does not prove every browser zoom behaviour.
 - Without JavaScript the dialog is a non-modal `:target` fallback: the page behind is not inert.
 - With JavaScript, the native modal `<dialog>` lets Tab leave for the browser's own controls instead
   of wrapping inside the dialog. This is the platform's behaviour, and the page behind stays inert.

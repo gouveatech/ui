@@ -56,23 +56,33 @@ final class Chrome
             array_splice($arguments, 1, 0, ['--no-sandbox', '--disable-dev-shm-usage']);
         }
         $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
-        $process = proc_open($arguments, [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes);
-        if (!is_resource($process)) {
-            throw new RuntimeException('Chrome could not be started.');
-        }
-        $portFile = $profile . DIRECTORY_SEPARATOR . 'DevToolsActivePort';
-        $deadline = microtime(true) + 30;
-        while (!is_file($portFile) || count(file($portFile) ?: []) < 2) {
-            if (microtime(true) > $deadline) {
-                proc_terminate($process);
-                throw new RuntimeException('Chrome did not expose the DevTools port.');
+        $process = null;
+        try {
+            $process = proc_open($arguments, [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes);
+            if (!is_resource($process)) {
+                throw new RuntimeException('Chrome could not be started.');
             }
-            usleep(100_000);
-        }
-        $lines = file($portFile, FILE_IGNORE_NEW_LINES) ?: [];
-        $socket = new WebSocketClient('127.0.0.1', (int) $lines[0], trim($lines[1] ?? ''));
+            $portFile = $profile . DIRECTORY_SEPARATOR . 'DevToolsActivePort';
+            $deadline = microtime(true) + 30;
+            while (!is_file($portFile) || count(file($portFile) ?: []) < 2) {
+                if (microtime(true) > $deadline) {
+                    throw new RuntimeException('Chrome did not expose the DevTools port.');
+                }
+                usleep(100_000);
+            }
+            $lines = file($portFile, FILE_IGNORE_NEW_LINES) ?: [];
+            $socket = new WebSocketClient('127.0.0.1', (int) $lines[0], trim($lines[1] ?? ''));
 
-        return new self($process, $profile, $socket);
+            return new self($process, $profile, $socket);
+        } catch (\Throwable $failure) {
+            if (is_resource($process)) {
+                proc_terminate($process);
+                proc_close($process);
+            }
+            self::removeProfile($profile);
+
+            throw $failure;
+        }
     }
 
     public function browserVersion(): string
@@ -88,19 +98,56 @@ final class Chrome
             $this->tools->call('Browser.close', [], false, 5.0);
         } catch (\Throwable) {
         }
-        $this->socket->close();
-        $deadline = microtime(true) + 10;
-        while (microtime(true) < $deadline) {
-            $status = proc_get_status($this->process);
-            if (!$status['running']) {
-                break;
+        try {
+            try {
+                $this->socket->close();
+            } catch (\Throwable) {
             }
-            usleep(100_000);
+            $deadline = microtime(true) + 10;
+            while (microtime(true) < $deadline) {
+                $status = proc_get_status($this->process);
+                if (!$status['running']) {
+                    break;
+                }
+                usleep(100_000);
+            }
+            $status = proc_get_status($this->process);
+            if ($status['running']) {
+                proc_terminate($this->process);
+            }
+            proc_close($this->process);
+        } finally {
+            if (!self::removeProfile($this->profile)) {
+                throw new RuntimeException('The temporary browser profile could not be removed.');
+            }
         }
-        $status = proc_get_status($this->process);
-        if ($status['running']) {
-            proc_terminate($this->process);
+    }
+
+    private static function removeProfile(string $path): bool
+    {
+        if (is_link($path) || is_file($path)) {
+            if (!file_exists($path) && !is_link($path)) {
+                return true;
+            }
+
+            return @unlink($path);
         }
-        proc_close($this->process);
+        if (!is_dir($path)) {
+            return true;
+        }
+        $entries = @scandir($path);
+        if (!is_array($entries)) {
+            return false;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            if (!self::removeProfile($path . DIRECTORY_SEPARATOR . $entry)) {
+                return false;
+            }
+        }
+
+        return @rmdir($path);
     }
 }

@@ -56,7 +56,7 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
-      - name: Headless Chrome over DevTools (7 widths, themes, tenants, keyboard, CSP, no-JS)
+      - name: Headless Chrome over DevTools (8 widths, themes, tenants, spacing, contrast, keyboard, CSP, no-JS)
         run: php scripts/browser-check.php
       - name: Keep the report and screenshots
         if: always()

@@ -153,6 +153,19 @@ final class ComponentBehaviourTest extends TestCase
         self::assertSame('/p/2', Dom::elements($xpath, '//a[@rel="next"]')[0]->getAttribute('href'));
     }
 
+    public function testPaginationRenderingWorkIsBoundedByItsVisibleWindow(): void
+    {
+        $xpath = Dom::parse(Ui::create()->scope()->render('pagination', [
+            'current' => 500_000,
+            'total' => 1_000_000,
+            'hrefPattern' => '/p/{page}',
+        ])->toString());
+        $labels = array_map(static fn ($link) => $link->textContent, Dom::elements($xpath, '//a'));
+
+        self::assertSame(['Previous', '1', '499999', '500000', '500001', '1000000', 'Next'], $labels);
+        self::assertCount(2, Dom::elements($xpath, '//span[contains(@class,"gt-ui-pagination__gap")]'));
+    }
+
     public function testPaginationValidatesItsPattern(): void
     {
         $refused = 0;

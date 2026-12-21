@@ -21,8 +21,10 @@ declare(strict_types=1);
 use GouveaTech\DesignSystem\Mode;
 use GouveaTech\DesignSystem\ThemeSet;
 use GouveaTech\Ui\Examples\Catalog\CatalogApp;
+use GouveaTech\Ui\Tests\Browser\BrowserRetryPolicy;
 use GouveaTech\Ui\Tests\Browser\Chrome;
 use GouveaTech\Ui\Tests\Browser\DevTools;
+use GouveaTech\Ui\Tests\Browser\PhpServerDiagnostics;
 use GouveaTech\Ui\Tests\Browser\Probes;
 use GouveaTech\Ui\Theme\TenantThemes;
 
@@ -30,13 +32,12 @@ $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 require $root . '/examples/catalog/CatalogApp.php';
 
-const WIDTHS = [1920, 1440, 1366, 1280, 1024, 768, 390];
-/** Host-level socket failures, never caused by the page itself. */
-const TRANSIENT_NETWORK = '/net::ERR_(NO_BUFFER_SPACE|CONNECTION_RESET|EMPTY_RESPONSE)\\b/';
+const WIDTHS = [1920, 1440, 1366, 1280, 1024, 768, 390, 320];
 
-$output = $root . '/build/browser';
+$configuredOutput = getenv('GT_UI_BROWSER_OUTPUT_DIR');
+$output = is_string($configuredOutput) && $configuredOutput !== '' ? $configuredOutput : $root . '/build/browser';
 if (!is_dir($output) && !mkdir($output, 0777, true) && !is_dir($output)) {
-    fwrite(STDERR, "Cannot create build/browser\n");
+    fwrite(STDERR, "Cannot create browser output directory\n");
     exit(2);
 }
 /** @var list<string> $failures */
@@ -61,6 +62,7 @@ $asArray = static function (mixed $value): array {
     return $result;
 };
 $text = static fn (mixed $value): string => is_scalar($value) ? (string) $value : '';
+$number = static fn (mixed $value): float => is_int($value) || is_float($value) ? (float) $value : 0.0;
 $rgb = static function (ThemeSet $themes, Mode $mode, string $token): string {
     $color = $themes->theme($mode)->color($token);
     return 'rgb(' . $color->red . ', ' . $color->green . ', ' . $color->blue . ')';
@@ -87,12 +89,31 @@ $port = (static function (): int {
     fclose($probe);
     return (int) substr($name, strrpos($name, ':') + 1);
 })();
-$buildDir = $root . '/build/catalog-browser';
+$configuredBuild = getenv('GT_UI_CATALOG_BUILD_DIR');
+$buildDir = is_string($configuredBuild) && $configuredBuild !== '' ? $configuredBuild : $root . '/build/catalog-browser';
 (new CatalogApp($buildDir))->build();
+$spacingCss = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }\np { margin-block-end: 2em !important; }\n";
+$spacingCssHash = hash('sha256', $spacingCss);
+$weakBorderCss = '.gt-ui-pagination__link:not([aria-current="page"]) { border-color: var(--gt-color-border) !important; }' . "\n";
+$weakBorderCssHash = hash('sha256', $weakBorderCss);
+$assetDirectory = $buildDir . DIRECTORY_SEPARATOR . 'assets';
+if (!is_dir($assetDirectory) && !mkdir($assetDirectory, 0777, true) && !is_dir($assetDirectory)) {
+    fwrite(STDERR, "Cannot create the isolated browser asset directory\n");
+    exit(2);
+}
+if (file_put_contents($assetDirectory . DIRECTORY_SEPARATOR . $spacingCssHash . '.css', $spacingCss) === false
+    || file_put_contents($assetDirectory . DIRECTORY_SEPARATOR . $weakBorderCssHash . '.css', $weakBorderCss) === false
+) {
+    fwrite(STDERR, "Cannot create the browser CSS fixtures\n");
+    exit(2);
+}
+$configuredProfileRoot = getenv('GT_UI_BROWSER_PROFILE_ROOT');
+$profileRoot = is_string($configuredProfileRoot) && $configuredProfileRoot !== '' ? $configuredProfileRoot : $root . '/.gt-browser';
+$serverLog = $output . DIRECTORY_SEPARATOR . 'php-server.log';
 $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 $environment = getenv();
 $environment['GT_UI_CATALOG_BUILD'] = $buildDir;
-$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, $root . '/examples/catalog/router.php'], [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes, $root, $environment);
+$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, $root . '/examples/catalog/router.php'], [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $serverLog, 'w']], $pipes, $root, $environment);
 if (!is_resource($server)) {
     fwrite(STDERR, "Cannot start the PHP server\n");
     exit(2);
@@ -108,10 +129,8 @@ while (@file_get_contents($baseUrl . '/tenants') === false) {
     usleep(100_000);
 }
 
-$chrome = Chrome::launch(Chrome::find(), $root . '/.gt-browser');
-$report['browser'] = $chrome->browserVersion();
-$tools = $chrome->tools;
-$tools->openPage();
+$chrome = null;
+$tools = null;
 
 /** @param list<array{name: string, value: string}> $extra */
 $emulate = static function (DevTools $tools, int $width, string $scheme, bool $scripts = true, array $extra = []): void {
@@ -126,6 +145,11 @@ $problemsOf = static function (DevTools $tools, string $check) use ($fail): void
 };
 
 try {
+    $chrome = Chrome::launch(Chrome::find(), $profileRoot);
+    $report['browser'] = $chrome->browserVersion();
+    $tools = $chrome->tools;
+    $tools->openPage();
+
     // 1. Layout, themes, tenants, contrast and CSP across the width matrix -------------------------
     $pages = [
         ['/', null, null], ['/?theme=light', 'light', null], ['/?theme=dark', 'dark', null],
@@ -139,14 +163,14 @@ try {
         foreach (['light', 'dark'] as $scheme) {
             foreach (WIDTHS as $width) {
                 $check = 'layout ' . $path . ' ' . $scheme . ' ' . $width;
-                // A transient socket error of the host (seen once on a hosted Windows runner as
-                // net::ERR_NO_BUFFER_SPACE) gets one recorded retry; any other problem fails at once.
+                // Only host socket exhaustion is retried. Reset/empty-response errors can be caused by
+                // this server or the application and must fail on their first occurrence.
                 for ($attempt = 1; ; $attempt++) {
                     $emulate($tools, $width, $scheme);
                     $tools->navigate($baseUrl . $path);
                     $m = $asArray($tools->evaluate(Probes::measure()));
                     $pageProblems = $tools->problems();
-                    $transient = array_filter($pageProblems, static fn (array $problem): bool => preg_match(TRANSIENT_NETWORK, $problem['text']) === 1);
+                    $transient = array_filter($pageProblems, static fn (array $problem): bool => BrowserRetryPolicy::isKnownHostSocketExhaustion($problem['text']));
                     if ($attempt === 1 && $pageProblems !== [] && count($transient) === count($pageProblems)) {
                         $retries[] = $check . ': ' . substr($pageProblems[0]['text'], 0, 160);
                         continue;
@@ -215,6 +239,103 @@ try {
         }
     }
     $record('matrix', ['navigations' => count($matrix), 'widths' => WIDTHS, 'pages' => array_column($pages, 0), 'rows' => $matrix, 'transientRetries' => $retries]);
+
+    // Positive control: reintroduce the old weak pagination border in the isolated fixture and prove
+    // that the computed boundary probe detects it. The next navigation discards this temporary link.
+    $emulate($tools, 1440, 'light');
+    $tools->navigate($baseUrl . '/');
+    $weakBorderLoaded = $tools->evaluate('new Promise((resolve) => { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = ' . json_encode('/assets/' . $weakBorderCssHash . '.css', JSON_THROW_ON_ERROR) . '; link.onload = () => resolve(true); link.onerror = () => resolve(false); document.head.appendChild(link); })');
+    $weakBorderMeasure = $asArray($tools->evaluate(Probes::measure()));
+    $weakPaginationBoundaries = array_values(array_filter(
+        is_array($weakBorderMeasure['boundaries'] ?? null) ? $weakBorderMeasure['boundaries'] : [],
+        static fn (mixed $boundary): bool => is_string($boundary) && str_contains($boundary, '.gt-ui-pagination__link'),
+    ));
+    $record('boundary-contrast-positive-control', ['stylesheetLoadedUnderCsp' => $weakBorderLoaded, 'detected' => $weakPaginationBoundaries]);
+    if ($weakBorderLoaded !== true || $weakPaginationBoundaries === []) {
+        $fail('boundary-contrast-positive-control', 'the deliberately weak pagination border was not detected');
+    }
+    $problemsOf($tools, 'boundary-contrast-positive-control');
+
+    // Exercise primary/secondary button colours in idle, hover and pressed states on base and both
+    // synthetic tenant themes. Computed text contrast and component boundary contrast must still pass.
+    $buttonStateRows = [];
+    foreach ([['/', null], ['/?tenant=aurora', 'aurora'], ['/?tenant=boreal', 'boreal']] as [$path, $tenant]) {
+        foreach (['light', 'dark'] as $scheme) {
+            $emulate($tools, 1440, $scheme);
+            $tools->navigate($baseUrl . $path);
+            foreach ([['primary', '.gt-button:not(:disabled):not(.gt-button--secondary)'], ['secondary', '.gt-button--secondary:not(:disabled)']] as [$variant, $selector]) {
+                $position = $tools->evaluate('(() => { const el = document.querySelector(' . json_encode($selector, JSON_THROW_ON_ERROR) . '); if (!el) return null; const box = el.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; })()');
+                if (!is_array($position) || !is_numeric($position[0] ?? null) || !is_numeric($position[1] ?? null)) {
+                    $fail('button-interaction-contrast', $path . ' ' . $scheme . ' ' . $variant . ' target not found');
+                    continue;
+                }
+                $x = (float) $position[0];
+                $y = (float) $position[1];
+                foreach (['hover', 'active'] as $state) {
+                    $tools->call('Input.dispatchMouseEvent', ['type' => 'mouseMoved', 'x' => $x, 'y' => $y]);
+                    if ($state === 'active') {
+                        $tools->call('Input.dispatchMouseEvent', ['type' => 'mousePressed', 'x' => $x, 'y' => $y, 'button' => 'left', 'clickCount' => 1]);
+                    }
+                    $tools->settle();
+                    $measured = $asArray($tools->evaluate(Probes::measure()));
+                    $textProblems = is_array($measured['contrast'] ?? null) ? $measured['contrast'] : [];
+                    $boundaryProblems = is_array($measured['boundaries'] ?? null) ? $measured['boundaries'] : [];
+                    $buttonStateRows[] = [
+                        'path' => $path,
+                        'scheme' => $scheme,
+                        'variant' => $variant,
+                        'state' => $state,
+                        'textContrastFailures' => $textProblems,
+                        'boundaryContrastFailures' => $boundaryProblems,
+                    ];
+                    if ($textProblems !== [] || $boundaryProblems !== []) {
+                        $fail('button-interaction-contrast', json_encode(end($buttonStateRows)) ?: '');
+                    }
+                    if ($state === 'active') {
+                        $tools->call('Input.dispatchMouseEvent', ['type' => 'mouseReleased', 'x' => $x, 'y' => $y, 'button' => 'left', 'clickCount' => 1]);
+                    }
+                }
+                $tools->call('Input.dispatchMouseEvent', ['type' => 'mouseMoved', 'x' => 5, 'y' => 5]);
+            }
+            $problemsOf($tools, 'button-interaction-contrast ' . $path . ' ' . $scheme);
+        }
+    }
+    $record('button-interaction-contrast', $buttonStateRows);
+
+    // Approximate 400% reflow from a 1280 CSS-pixel desktop by a 320 CSS-pixel viewport, and apply
+    // WCAG 1.4.12 text-spacing overrides from a same-origin stylesheet allowed by the strict CSP.
+    $emulate($tools, 320, 'light');
+    $tools->navigate($baseUrl . '/');
+    $spacingLoaded = $tools->evaluate('new Promise((resolve) => { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = ' . json_encode('/assets/' . $spacingCssHash . '.css', JSON_THROW_ON_ERROR) . '; link.onload = () => resolve(true); link.onerror = () => resolve(false); document.head.appendChild(link); })');
+    $spacingMeasure = $asArray($tools->evaluate(Probes::measure()));
+    $spacing = $asArray($spacingMeasure['textSpacing'] ?? null);
+    $fontSize = $number($spacing['fontSize'] ?? null);
+    $spacingPass = $spacingLoaded === true
+        && $fontSize > 0
+        && $number($spacing['lineHeight'] ?? null) >= $fontSize * 1.5
+        && $number($spacing['letterSpacing'] ?? null) >= $fontSize * 0.12
+        && $number($spacing['wordSpacing'] ?? null) >= $fontSize * 0.16
+        && $number($spacing['paragraphSpacing'] ?? null) >= $fontSize * 2;
+    $record('text-spacing-reflow-400-percent-proxy', [
+        'viewport' => $spacingMeasure['viewport'] ?? null,
+        'scrollWidth' => $spacingMeasure['scrollWidth'] ?? null,
+        'stylesheetLoadedUnderCsp' => $spacingLoaded,
+        'spacing' => $spacing,
+        'noHorizontalOverflow' => $number($spacingMeasure['scrollWidth'] ?? null) <= $number($spacingMeasure['viewport'] ?? null),
+    ]);
+    if (!$spacingPass) {
+        $fail('text-spacing', 'the 1.4.12 spacing override was not computed as required: ' . json_encode($spacing));
+    }
+    if ($number($spacingMeasure['scrollWidth'] ?? null) > $number($spacingMeasure['viewport'] ?? null)) {
+        $fail('text-spacing', '320 CSS-pixel reflow has horizontal overflow: ' . json_encode([$spacingMeasure['viewport'] ?? null, $spacingMeasure['scrollWidth'] ?? null]));
+    }
+    $problemsOf($tools, 'text-spacing');
+    $tools->evaluate('window.scrollTo(0, document.querySelector(".gt-ui-pagination").getBoundingClientRect().top + window.scrollY)');
+    $tools->settle();
+    $spacingShot = $tools->call('Page.captureScreenshot', ['format' => 'png']);
+    if (is_string($spacingShot['data'] ?? null)) {
+        file_put_contents($output . DIRECTORY_SEPARATOR . 'text-spacing-320.png', base64_decode($spacingShot['data']));
+    }
 
     // 2. CSP positive control: violations must be detected ----------------------------------------
     $emulate($tools, 1440, 'light');
@@ -438,15 +559,34 @@ try {
 } catch (Throwable $failure) {
     $fail('browser-check', get_class($failure) . ': ' . $failure->getMessage());
 } finally {
-    $chrome->close();
+    if ($chrome instanceof Chrome) {
+        $profile = $chrome->profile;
+        try {
+            $chrome->close();
+        } catch (Throwable $failure) {
+            $fail('browser-cleanup', get_class($failure) . ': ' . $failure->getMessage());
+        }
+        if (is_dir($profile)) {
+            $fail('browser-cleanup', 'the temporary Chrome profile remains after close');
+        }
+    }
     proc_terminate($server);
     proc_close($server);
+    $serverOutput = is_file($serverLog) ? file_get_contents($serverLog) : '';
+    $serverErrors = PhpServerDiagnostics::errorTypes(is_string($serverOutput) ? $serverOutput : '');
+    $record('php-server-diagnostics', ['errorTypes' => $serverErrors]);
+    if ($serverErrors !== []) {
+        $fail('php-server-diagnostics', implode(', ', $serverErrors));
+    }
+    if (is_file($serverLog)) {
+        unlink($serverLog);
+    }
 }
 
 $report['summary'] = ['failures' => count($failures), 'checkedAt' => gmdate('c')];
 file_put_contents($output . '/report.json', json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-printf("Browser: %s\n", $report['browser']);
-printf("Layout navigations: %d (7 widths x 2 colour schemes x 8 pages)\n", count($asArray($asArray($report['checks']['matrix'] ?? null)['rows'] ?? null)));
+printf("Browser: %s\n", is_string($report['browser'] ?? null) ? $report['browser'] : 'unavailable');
+printf("Layout navigations: %d (8 widths x 2 colour schemes x 8 pages)\n", count($asArray($asArray($report['checks']['matrix'] ?? null)['rows'] ?? null)));
 if ($failures !== []) {
     if (getenv('GITHUB_ACTIONS') === 'true') {
         // Annotations are readable through the public API even when job logs are not.
@@ -457,4 +597,4 @@ if ($failures !== []) {
     fwrite(STDERR, count($failures) . " browser check failure(s):\n - " . implode("\n - ", array_slice($failures, 0, 60)) . "\n");
     exit(1);
 }
-echo "All browser checks passed. Report: build/browser/report.json\n";
+echo "All browser checks passed. Report: " . $output . DIRECTORY_SEPARATOR . "report.json\n";
