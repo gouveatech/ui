@@ -31,6 +31,8 @@ require $root . '/vendor/autoload.php';
 require $root . '/examples/catalog/CatalogApp.php';
 
 const WIDTHS = [1920, 1440, 1366, 1280, 1024, 768, 390];
+/** Host-level socket failures, never caused by the page itself. */
+const TRANSIENT_NETWORK = '/net::ERR_(NO_BUFFER_SPACE|CONNECTION_RESET|EMPTY_RESPONSE)\\b/';
 
 $output = $root . '/build/browser';
 if (!is_dir($output) && !mkdir($output, 0777, true) && !is_dir($output)) {
@@ -131,13 +133,26 @@ try {
         ['/tenants', null, null], ['/form', null, null],
     ];
     $matrix = [];
+    /** @var list<string> $retries */
+    $retries = [];
     foreach ($pages as [$path, $pinned, $tenant]) {
         foreach (['light', 'dark'] as $scheme) {
             foreach (WIDTHS as $width) {
                 $check = 'layout ' . $path . ' ' . $scheme . ' ' . $width;
-                $emulate($tools, $width, $scheme);
-                $tools->navigate($baseUrl . $path);
-                $m = $asArray($tools->evaluate(Probes::measure()));
+                // A transient socket error of the host (seen once on a hosted Windows runner as
+                // net::ERR_NO_BUFFER_SPACE) gets one recorded retry; any other problem fails at once.
+                for ($attempt = 1; ; $attempt++) {
+                    $emulate($tools, $width, $scheme);
+                    $tools->navigate($baseUrl . $path);
+                    $m = $asArray($tools->evaluate(Probes::measure()));
+                    $pageProblems = $tools->problems();
+                    $transient = array_filter($pageProblems, static fn (array $problem): bool => preg_match(TRANSIENT_NETWORK, $problem['text']) === 1);
+                    if ($attempt === 1 && $pageProblems !== [] && count($transient) === count($pageProblems)) {
+                        $retries[] = $check . ': ' . substr($pageProblems[0]['text'], 0, 160);
+                        continue;
+                    }
+                    break;
+                }
                 $mode = ($pinned ?? $scheme) === 'dark' ? Mode::Dark : Mode::Light;
                 $matrix[] = ['page' => $path, 'scheme' => $scheme, 'width' => $width, 'viewport' => $m['viewport'] ?? null, 'scrollWidth' => $m['scrollWidth'] ?? null, 'bodyBackground' => $m['bodyBackground'] ?? null, 'buttonBackground' => $m['buttonBackground'] ?? null, 'contrastFailures' => count(is_array($m['contrast'] ?? null) ? $m['contrast'] : [])];
                 if (($m['viewport'] ?? 0) !== $width) {
@@ -181,7 +196,9 @@ try {
                 if ($path === '/' && (($m['tablists'] ?? 0) !== 1 || ($m['dialogJs'] ?? false) !== true || ($m['hiddenPanels'] ?? 0) !== 2)) {
                     $fail($check, 'progressive enhancement missing ' . json_encode([$m['tablists'] ?? null, $m['dialogJs'] ?? null, $m['hiddenPanels'] ?? null]));
                 }
-                $problemsOf($tools, $check);
+                foreach ($pageProblems as $problem) {
+                    $fail($check, $problem['kind'] . ' ' . substr($problem['text'], 0, 240));
+                }
                 if ($path === '/' && in_array($width, [1440, 390], true)) {
                     $shot = $tools->call('Page.captureScreenshot', ['format' => 'png', 'captureBeyondViewport' => true]);
                     if (is_string($shot['data'] ?? null)) {
@@ -197,7 +214,7 @@ try {
             }
         }
     }
-    $record('matrix', ['navigations' => count($matrix), 'widths' => WIDTHS, 'pages' => array_column($pages, 0), 'rows' => $matrix]);
+    $record('matrix', ['navigations' => count($matrix), 'widths' => WIDTHS, 'pages' => array_column($pages, 0), 'rows' => $matrix, 'transientRetries' => $retries]);
 
     // 2. CSP positive control: violations must be detected ----------------------------------------
     $emulate($tools, 1440, 'light');

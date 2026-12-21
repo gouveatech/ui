@@ -105,6 +105,7 @@ Detalhes em `docs/ACCESSIBILITY.md`.
   - `95b5e5e`: CI publica falhas do navegador como anotações (logs de job não são públicos) e usa actions em Node 24.
   - `e0c1ef3`: o probe conclui as transições CSS antes de medir cores.
 - **Falha de CI corrigida:** no runner Ubuntu, mais lento, a primeira execução mediu cores durante a transição disparada pela troca de esquema de cores (o valor intermediário `rgb(126, 157, 211)` e o contraste de 2,53 no botão). As cores finais estavam corretas; o defeito era do instrumento de medição, não da biblioteca.
+- **Instabilidade do runner tratada:** no commit do relatório (`019b7cd`), o job de navegador no Windows falhou uma vez com `net::ERR_NO_BUFFER_SPACE`, um esgotamento de buffer de socket do host que não vem da página. Agora a matriz refaz a navegação uma única vez apenas para `ERR_NO_BUFFER_SPACE`, `ERR_CONNECTION_RESET` e `ERR_EMPTY_RESPONSE`, e registra cada nova tentativa em `report.json` (`transientRetries`). Qualquer outro problema continua reprovando na hora.
 - **CI verde:** run 50915873646 de `e0c1ef3`, com 14 jobs aprovados:
   - qualidade em Ubuntu e Windows × PHP 8.1 a 8.5;
   - navegador em Ubuntu e Windows;
