@@ -71,6 +71,12 @@ JS;
     {
         return self::wrap(<<<'JS'
 (() => {
+  // Measure settled values: a colour-scheme switch starts CSS transitions (design-system buttons
+  // animate their colours), and a slow machine could otherwise sample a value in between.
+  // Infinite animations such as the spinner refuse finish(); they carry no colour under test.
+  for (const animation of document.getAnimations()) {
+    try { animation.finish(); } catch (error) { /* infinite animation */ }
+  }
   const root = document.documentElement;
   const viewport = root.clientWidth;
   const offenders = [];
