@@ -431,6 +431,12 @@ file_put_contents($output . '/report.json', json_encode($report, JSON_PRETTY_PRI
 printf("Browser: %s\n", $report['browser']);
 printf("Layout navigations: %d (7 widths x 2 colour schemes x 8 pages)\n", count($asArray($asArray($report['checks']['matrix'] ?? null)['rows'] ?? null)));
 if ($failures !== []) {
+    if (getenv('GITHUB_ACTIONS') === 'true') {
+        // Annotations are readable through the public API even when job logs are not.
+        foreach (array_slice($failures, 0, 40) as $failure) {
+            echo '::error title=browser-check::' . strtr($failure, ['%' => '%25', "\r" => '%0D', "\n" => '%0A']) . "\n";
+        }
+    }
     fwrite(STDERR, count($failures) . " browser check failure(s):\n - " . implode("\n - ", array_slice($failures, 0, 60)) . "\n");
     exit(1);
 }
