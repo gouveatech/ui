@@ -3,7 +3,7 @@ name: Publish stable release
 on:
   push:
     tags:
-      - 'v0.1.0'
+      - 'v0.1.*'
 
 permissions:
   contents: write
@@ -24,7 +24,7 @@ jobs:
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          test "$RELEASE_TAG" = "v0.1.0"
+          [[ "$RELEASE_TAG" =~ ^v0\.1\.[0-9]+$ ]]
           test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = "tag"
           test "$(git rev-parse "${RELEASE_TAG}^{commit}")" = "$RELEASE_COMMIT"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -37,22 +37,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
-          ## GouveaTech UI v0.1.0
+          if [[ "$RELEASE_TAG" == "v0.1.1" ]]; then
+            cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## GouveaTech UI v0.1.1
 
-          First stable release of the PHP-first, server-rendered UI component library.
+          Stable patch release for the PHP-first, server-rendered UI component library.
 
-          - 26 typed components with slots, composition, escaping by default, safe attribute and URL policies, and per-render-scope IDs.
-          - Light, dark, automatic, and validated tenant themes using `gouveatech/design-system`.
-          - Progressive enhancement for tabs, dialogs, and dropdowns; essential flows work without JavaScript.
-          - Optional integrations for Core, MVC, Assets, and Multitenant.
+          - Fixes the distributed catalogue router so it finds the consumer's Composer autoloader after installation under `vendor/gouveatech/ui`.
+          - Keeps all 26 typed components, themes, tenant isolation, and optional Core, MVC, Assets, and Multitenant integrations from v0.1.0.
           - PHP `>=8.1 <8.6`; MIT license. `gouveatech/design-system:^0.1.0` is the only required GouveaTech runtime dependency.
 
           Accessibility checks cover semantics, keyboard interaction, focus, contrast probes, responsive layouts, reduced motion, and forced colours. This release does not claim complete WCAG conformance; the project documents that screen-reader testing, a full manual audit, and full Firefox/Safari interaction coverage were not performed.
 
           Install with `composer require gouveatech/ui:^0.1.0` after Packagist registration.
           EOF
+          else
+            cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          Stable patch release of the PHP-first, server-rendered UI component library. It includes 26 typed components, light/dark/automatic and tenant themes, progressive enhancement, and optional Core, MVC, Assets, and Multitenant integrations.
+
+          PHP `>=8.1 <8.6`; MIT license. `gouveatech/design-system:^0.1.0` is the only required GouveaTech runtime dependency. Accessibility checks do not establish complete WCAG conformance; the documented limits include no screen-reader audit and incomplete Firefox/Safari interaction coverage.
+
+          Install with `composer require gouveatech/ui:^0.1.0` after Packagist registration.
+          EOF
+          fi
           gh release create "$RELEASE_TAG" \
-            --title "GouveaTech UI v0.1.0" \
+            --title "GouveaTech UI $RELEASE_TAG" \
             --verify-tag \
             --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -1,4 +1,4 @@
-/*! GouveaTech UI 0.1.0 | MIT
+/*! GouveaTech UI 0.1.1 | MIT
  * Component styles for gouveatech/ui. Load after the GouveaTech Design System foundation stylesheet.
  * Reads only semantic design-system tokens (--gt-color-*, --gt-space-*, --gt-radius-* ...), never
  * primitives, and declares no token of its own in the --gt-* registry. Local helper variables use the

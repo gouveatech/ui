@@ -1,4 +1,4 @@
-/*! GouveaTech UI 0.1.0 | MIT | tabs.mjs
+/*! GouveaTech UI 0.1.1 | MIT | tabs.mjs
  * Upgrades server-rendered .gt-ui-tabs (links + stacked panels) to the WAI-ARIA tabs pattern:
  * role=tablist/tab/tabpanel, one tab in the tab sequence (roving tabindex), arrow keys, Home and End,
  * automatic activation. No eval, no inline styles or handlers: it only toggles attributes.

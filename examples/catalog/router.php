@@ -21,7 +21,26 @@ if (!in_array($remote, ['127.0.0.1', '::1'], true)) {
     exit;
 }
 
-require dirname(__DIR__, 2) . '/vendor/autoload.php';
+$packageRoot = dirname(__DIR__, 2);
+$autoload = null;
+for ($directory = $packageRoot; ; $directory = dirname($directory)) {
+    $candidate = $directory . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+    if (is_file($candidate)) {
+        $autoload = $candidate;
+        break;
+    }
+
+    $parent = dirname($directory);
+    if ($parent === $directory) {
+        break;
+    }
+}
+if ($autoload === null) {
+    fwrite(STDERR, "Could not locate the Composer autoloader. Install the package dependencies first.\n");
+    exit(1);
+}
+
+require $autoload;
 require __DIR__ . '/CatalogApp.php';
 
 $build = getenv('GT_UI_CATALOG_BUILD');

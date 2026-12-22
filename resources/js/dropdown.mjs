@@ -1,4 +1,4 @@
-/*! GouveaTech UI 0.1.0 | MIT | dropdown.mjs
+/*! GouveaTech UI 0.1.1 | MIT | dropdown.mjs
  * Adds to native <details> dropdowns (.gt-ui-dropdown): Escape closes and returns focus to the toggle,
  * a click outside or moving focus out closes, and opening one closes the others.
  */

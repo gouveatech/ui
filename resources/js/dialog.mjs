@@ -1,4 +1,4 @@
-/*! GouveaTech UI 0.1.0 | MIT | dialog.mjs
+/*! GouveaTech UI 0.1.1 | MIT | dialog.mjs
  * Upgrades server-rendered .gt-ui-dialog (a <dialog> opened by its URL fragment without JavaScript) to a
  * native modal: showModal() makes the page behind inert and moves focus inside, Escape and the close
  * control close it, a click on the backdrop closes it, and focus returns to the control that opened it.
