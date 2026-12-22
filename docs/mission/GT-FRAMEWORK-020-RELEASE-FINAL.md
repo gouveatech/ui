@@ -2,14 +2,14 @@
 
 ## Retomada
 
-- **Feito e provado:** GitHub Releases v0.1.0 e v0.1.1; o ZIP público v0.1.1 foi instalado em consumidor Composer isolado e validado com o catálogo.
+- **Feito e provado:** GitHub Releases v0.1.0 e v0.1.1; ZIP público v0.1.1 homologado; em 22/12/2026, instalação de `gouveatech/ui:0.1.1` exclusivamente pelo Packagist (source e dist `d1c1274`, árvore idêntica à tag) aprovada em PHP 8.1 e 8.5.
 - **Decisões fechadas:** a tag v0.1.0 permanece intacta; o defeito do router do catálogo foi corrigido e publicado como patch v0.1.1.
-- **Bloqueio atual:** `gouveatech/ui` ainda não está registrado no Packagist (endpoint P2 retorna 404).
-- **Próximo passo:** o proprietário registra o repositório; depois, instalar pelo Packagist e conferir `source`/`dist`.
+- **Bloqueio atual:** nenhum.
+- **Próximo passo:** nenhum para o pacote; inventário ADM (seções 17 e 18) atualizado.
 
 ## Veredito
 
-**APROVADO E PUBLICADO NO GITHUB; HOMOLOGAÇÃO PACKAGIST PENDENTE DO REGISTRO PELO PROPRIETÁRIO.**
+**APROVADO, PUBLICADO NO GITHUB E NO PACKAGIST, HOMOLOGADO.** (Atualizado em 22/12/2026 pela missão GT-FRAMEWORK-020-RELEASE-HOMOLOGACAO; ver a seção final.)
 
 As duas tags e releases GitHub foram criadas e verificadas. A primeira homologação do ZIP v0.1.0 revelou um defeito corrigível no router do catálogo instalado por Composer. A tag v0.1.0 não foi movida. O defeito foi corrigido, regressado e publicado como v0.1.1. A homologação do ZIP público v0.1.1 passou. Não declaro instalação pelo Packagist, nem `source`/`dist` do Packagist, enquanto o pacote não estiver cadastrado.
 
@@ -71,7 +71,7 @@ O cliente HTTP do teste não executou JavaScript; assim, o fluxo de formulário 
 
 A tentativa inicial de `composer check` encontrou uma falha transitória de DNS no passo de audit. O `composer audit --locked` repetido e a auditoria do consumidor passaram depois; a CI final também terminou verde.
 
-## Packagist pendente
+## Packagist na missão de release (21/12/2026, histórico)
 
 Em 21/12/2026, `https://repo.packagist.org/p2/gouveatech/ui.json` retornou 404. Portanto, v0.1.0/v0.1.1 não estão indexadas e não há refs `source`/`dist` do Packagist nem instalação `composer require gouveatech/ui:^0.1.0` a declarar.
 
@@ -84,6 +84,47 @@ A auditoria anterior não foi uma avaliação WCAG integral: não incluiu leitor
 ## Estado final
 
 - GitHub: v0.1.0 publicada e preservada; v0.1.1 publicada como patch corrigido.
-- Packagist: não registrado; cadastro manual do proprietário pendente.
-- Homologação: ZIP público v0.1.1 aprovado; instalação Packagist pendente.
+- Packagist: registrado pelo proprietário; v0.1.0 e v0.1.1 indexadas com source e dist iguais aos alvos das tags.
+- Homologação: ZIP público v0.1.1 e instalação exclusivamente pelo Packagist aprovados.
 - Nenhum ambiente ou aplicação de produção foi alterado.
+
+## Homologação pelo Packagist (GT-FRAMEWORK-020-RELEASE-HOMOLOGACAO, 22/12/2026)
+
+**Veredito: APROVADO, PUBLICADO NO GITHUB E NO PACKAGIST, HOMOLOGADO.** Nenhum defeito novo foi encontrado. Esta missão não alterou código, exemplos, `composer.json` nem tags.
+
+- **Disponibilidade:** `https://packagist.org/packages/gouveatech/ui` responde 200.
+- **Metadados P2** (`repo.packagist.org/p2/gouveatech/ui.json`):
+
+  | Versão | Source | Dist |
+  |---|---|---|
+  | `v0.1.1` | `d1c1274f5dceebbe7262a2e5ab2be8c3f3588c30` em `https://github.com/gouveatech/ui.git` | `api.github.com/repos/gouveatech/ui/zipball/d1c1274…` |
+  | `v0.1.0` | `b54e10263828a4bcaa3d72eee7ec76870c95f487` | o mesmo commit |
+- **Tags preservadas:** `git ls-remote` mostra `v0.1.0` → objeto `dcb8a8c…` → `b54e102`, e `v0.1.1` → objeto `67c2e65…` → `d1c1274`. Nenhuma foi tocada.
+- **Consumidor:** diretório temporário com `composer.json` **sem nenhuma entrada `repositories`**, ou seja, só packagist.org. `minimum-stability: stable`, sem aliases, sem versões dev e com `allow-plugins: false`. Comando executado: `composer require gouveatech/ui:0.1.1`.
+- **Instalação:** `vendor/composer/installed.json` registra `v0.1.1` com source e dist `d1c1274…` e `installation-source: dist`. O conjunto de runtime é exatamente `gouveatech/design-system` v0.1.0 e `gouveatech/ui` v0.1.1, ambos estáveis.
+- **Integridade:** os 79 arquivos instalados têm SHA-256 idêntico ao `git archive v0.1.1`. Caminhos de desenvolvimento estão ausentes: `tests`, `scripts`, `.github`, `build`, `composer.lock`, configs, `docs/mission`, `docs/ai`, `vendor` e `.gt-agentes`.
+- **Composer:** `composer validate --strict` válido e `composer audit --locked` online sem avisos, tanto só com a UI quanto depois de instalar `gouveatech/assets:^0.1.0` (v0.1.0, `60612f4`) pelo Packagist.
+
+A validação funcional reaproveita as verificações de `scripts/consumer-check.php`, apontadas para o pacote vindo do Packagist. Ela rodou no Windows, em PHP 8.5.13 e 8.1.25, com autoloader padrão e com classmap autoritativo:
+
+| Verificação | Resultado |
+|---|---|
+| Modo do autoloader conferido (`isClassMapAuthoritative`) | passou nos dois modos |
+| Autoload PSR-4 e `Ui::VERSION === '0.1.1'` | passou |
+| Registro dos 26 componentes | passou |
+| Escaping do rótulo e `TrustedHtml` explícito | passou |
+| URLs `javascript:` e `data:` recusadas com `UnsafeUrlException` | passou |
+| IDs gerados únicos | passou |
+| CSS com banner 0.1.1, foundation e os três módulos JS (`tabs`, `dialog`, `dropdown`) | passou |
+| Design System v0.1 instalado e tokens `--gt-color-action-bg` na foundation | passou |
+| Integrações opcionais: ausentes no primeiro consumidor; depois, só Assets presente | passou |
+| Exemplos distribuídos | passou |
+| **Router do catálogo servido de `vendor/gouveatech/ui/examples/catalog/router.php`** (o defeito corrigido na v0.1.1) | resposta 200, sem warning nem fatal no corpo, sem diagnóstico PHP no log do servidor, nos dois modos de autoload |
+| CSP estrita (`default-src 'none'; script-src 'self'; style-src 'self'; …`) e nenhum script ou estilo inline | passou |
+| Temas claro (Aurora) e escuro (Boreal); cada escopo carrega só o próprio tenant; CSS de tenant distintos | passou |
+| Integração com Assets: CSS e JS com nomes hash servidos com 200 | passou |
+| Formulário por POST, sem JavaScript: erros de validação do servidor; submissão fictícia válida não grava nada | passou |
+
+O ambiente local exigiu um ajuste: o `php.ini` do PHP 8.1 aponta `extension_dir` para as extensões do 8.5. A execução em 8.1 usou uma cópia temporária do ini com `extension_dir` corrigido, via `PHPRC`. A instalação do PHP não foi alterada. Isso é ambiente local, não defeito do pacote.
+
+Não repeti a auditoria independente nem a matriz visual de navegador, já comprovadas na CI do commit `d1c1274` (14/14). Os consumidores temporários foram removidos ao final.
