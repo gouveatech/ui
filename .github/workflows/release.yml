@@ -1,0 +1,58 @@
+name: Publish stable release
+
+on:
+  push:
+    tags:
+      - 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate annotated tag and target commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$RELEASE_TAG" = "v0.1.0"
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = "tag"
+          test "$(git rev-parse "${RELEASE_TAG}^{commit}")" = "$RELEASE_COMMIT"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "A release for $RELEASE_TAG already exists; refusing to replace it." >&2
+            exit 1
+          fi
+
+      - name: Create GitHub Release with repository GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## GouveaTech UI v0.1.0
+
+          First stable release of the PHP-first, server-rendered UI component library.
+
+          - 26 typed components with slots, composition, escaping by default, safe attribute and URL policies, and per-render-scope IDs.
+          - Light, dark, automatic, and validated tenant themes using `gouveatech/design-system`.
+          - Progressive enhancement for tabs, dialogs, and dropdowns; essential flows work without JavaScript.
+          - Optional integrations for Core, MVC, Assets, and Multitenant.
+          - PHP `>=8.1 <8.6`; MIT license. `gouveatech/design-system:^0.1.0` is the only required GouveaTech runtime dependency.
+
+          Accessibility checks cover semantics, keyboard interaction, focus, contrast probes, responsive layouts, reduced motion, and forced colours. This release does not claim complete WCAG conformance; the project documents that screen-reader testing, a full manual audit, and full Firefox/Safari interaction coverage were not performed.
+
+          Install with `composer require gouveatech/ui:^0.1.0` after Packagist registration.
+          EOF
+          gh release create "$RELEASE_TAG" \
+            --title "GouveaTech UI v0.1.0" \
+            --verify-tag \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -16,12 +16,12 @@ tokens and styles of the [GouveaTech Design System](https://github.com/gouveatec
 - **No runtime dependencies besides `gouveatech/design-system`.** There is no React, Vue, Tailwind or
   Bootstrap, and Node is not needed.
 
-Status: **0.1.0 candidate**, awaiting independent audit. Not yet tagged or published on Packagist.
+Status: **v0.1.0**, the first stable release. Composer installation from Packagist depends on the package being registered there.
 
 ## Install
 
 ```bash
-composer require gouveatech/ui
+composer require gouveatech/ui:^0.1.0
 ```
 
 ## Usage

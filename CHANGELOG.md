@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased: 0.1.0 candidate
+## [0.1.0] - 2026-12-21
 
 ### Added
 
@@ -31,6 +31,8 @@ All notable changes to this project are documented here. The format follows
   - container queries;
   - forced-colours and reduced-motion support.
 - Progressive enhancement modules `tabs.mjs`, `dialog.mjs` and `dropdown.mjs`: CSP-safe, with no `eval` and no inline styles.
+- Pagination renders work proportional to the visible page window, even when the total page count is large.
+- Unselected pagination links use the stronger design-system border token for visible boundaries.
 - Optional integrations:
   - gouveatech/mvc: a component adapter;
   - gouveatech/assets: a catalog;
