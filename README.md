@@ -21,7 +21,7 @@ Status: **v0.1.1**, the latest stable patch. Composer installation from Packagis
 ## Install
 
 ```bash
-composer require gouveatech/ui:^0.1.0
+composer require gouveatech/ui:^0.2
 ```
 
 ## Usage
@@ -108,4 +108,8 @@ on Ubuntu and Windows.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Starting with `v0.2.0`, this package is source-available under the MIT License, Commons Clause 1.0 and
+GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, modification and
+integration into commercial software and SaaS, and restricts selling or hosting the package itself or a
+substantially equivalent derivative. The published `v0.1.0` and `v0.1.1` releases remain under their original MIT terms. This is not an
+OSI-approved open source license. See [LICENSE](LICENSE).

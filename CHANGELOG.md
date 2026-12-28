@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-28
+
+- The license is now source-available under MIT + Commons Clause 1.0 + GouveaTech Commercial Integration and
+  Attribution Addendum 1.0. The published `v0.1.0` and `v0.1.1` releases remain under their original MIT terms.
+- Composer requirements now accept the source-available releases of: `gouveatech/design-system` ^0.1.0 || ^0.2.0.
+- PHP code, APIs and behavior are unchanged.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed

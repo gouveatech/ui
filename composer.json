@@ -2,7 +2,7 @@
   "name": "gouveatech/ui",
   "description": "Server-rendered, accessible PHP UI components and themes built on the GouveaTech Design System tokens, with strict-CSP progressive enhancement.",
   "type": "library",
-  "license": "MIT",
+  "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": ["ui", "components", "server-side-rendering", "accessibility", "wcag", "themes", "csp", "design-system"],
   "homepage": "https://github.com/gouveatech/ui",
   "authors": [
@@ -15,7 +15,7 @@
   },
   "require": {
     "php": ">=8.1 <8.6",
-    "gouveatech/design-system": "^0.1.0"
+    "gouveatech/design-system": "^0.1.0 || ^0.2.0"
   },
   "require-dev": {
     "ext-dom": "*",
